@@ -20,7 +20,7 @@ A GTK4 network investigation tool for inspecting live sockets, their owning proc
 - Reads TCP and UDP socket state for IPv4 and IPv6 through Linux `NETLINK_SOCK_DIAG`.
 - Shows local and remote endpoints, direction estimates, state, and process information when `/proc` access permits.
 - Measures whole-interface byte rates. TCP socket counters may provide per-socket rates after a second sample; UDP per-socket rates are shown as unknown.
-- Keeps collection work off the GTK event loop. The compact view polls less often than the expanded map, and map animation is capped at 15 frames per second.
+- Keeps collection work off the GTK event loop. The compact view polls less often than the expanded map, and map animation is capped at about 6 frames per second in the compact widget and 15 in the investigator; empty maps do not animate.
 - Groups repeated remote endpoints in the map. Loopback-only sockets and listeners remain in the full socket list but are not map markers.
 - Uses a virtualized `GtkColumnView` with sortable columns, global search, and an evidence-only filter; resizable splitters separate the table, topology/hop area, and inspector.
 - Provides a compact tray summary, a header activity popover, a local evidence section, TCP rate sparklines, and JSON audit snapshot export.
@@ -28,6 +28,14 @@ A GTK4 network investigation tool for inspecting live sockets, their owning proc
 - Does not change routes, firewall rules, sockets, or traffic. No root privileges are requested.
 
 This is early-stage software, not a malware detector. Process ownership, direction, route, and location can be unavailable or ambiguous. Geographic Shumate maps, route traces, trust persistence, external lookups, and app blocking are not implemented; those controls remain visibly disabled. A visible connection is evidence to investigate, not a verdict about whether it is safe.
+
+## Widget preview
+
+The tray opens a compact connection radar. Select a node for its endpoint preview, then open the investigator for the complete socket table and process details. Receive/send history uses collected interface samples; unavailable counters stay unknown.
+
+<img src="docs/testing/v1/widget-futuristic-demo.png" alt="VISUALIZE compact connection radar with demo IPv6 endpoints, direction counters and unknown rate cards" width="380" />
+
+*Demo data using documentation addresses. [Visual review and checks](docs/testing/v1/VISUAL_REVIEW.md).*
 
 ## Run from source
 

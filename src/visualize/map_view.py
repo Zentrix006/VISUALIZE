@@ -1,6 +1,7 @@
 """Custom GTK4 drawing area for the interactive connection map."""
 
 import math
+import cairo
 
 from gi.repository import Gdk, GLib, Gtk
 
@@ -45,7 +46,8 @@ class MapView(Gtk.DrawingArea):
 
     def tick(self, _widget, _clock):
         frame_time = _clock.get_frame_time()
-        if frame_time - self.last_frame >= 66_000:
+        interval = 166_000 if self.compact else 66_000
+        if self.connections and frame_time - self.last_frame >= interval:
             self.last_frame = frame_time
             self.phase = (self.phase + 0.035) % 1.0
             self.queue_draw()
@@ -111,6 +113,9 @@ class MapView(Gtk.DrawingArea):
         return connection.get("active", connection.get("state") == "Active") or connection.get("direction") == "Listening"
 
     def draw_grid(self, cr, width, height):
+        if self.compact:
+            self.draw_radar_grid(cr, width, height)
+            return
         cr.set_line_width(1)
         cr.set_source_rgba(*GRID, 0.36)
         for x in range(0, int(width), 52):
@@ -129,6 +134,48 @@ class MapView(Gtk.DrawingArea):
         for radius in (90, 175, 260):
             cr.arc(cx, cy, radius, 0, math.tau)
             cr.stroke()
+
+    def draw_radar_grid(self, cr, width, height):
+        cx, cy = width * 0.5, height * 0.51
+        glow = cairo.RadialGradient(cx, cy, 5, cx, cy, width * 0.55)
+        glow.add_color_stop_rgba(0, 0.06, 0.22, 0.29, 0.55)
+        glow.add_color_stop_rgba(1, 0.02, 0.04, 0.065, 0)
+        cr.set_source(glow)
+        cr.paint()
+        cr.set_line_width(0.6)
+        cr.set_source_rgba(*CYAN_SOFT, 0.13)
+        for x in range(0, int(width), 28):
+            cr.move_to(x, 0)
+            cr.line_to(x, height)
+        for y in range(0, int(height), 28):
+            cr.move_to(0, y)
+            cr.line_to(width, y)
+        cr.stroke()
+        radius = min(width * 0.4, height * 0.41)
+        cr.save()
+        cr.translate(cx, cy)
+        cr.scale(1.7, 1)
+        for ratio in (0.48, 0.78, 1.0):
+            cr.set_source_rgba(*CYAN, 0.11)
+            cr.arc(0, 0, radius * ratio, 0, math.tau)
+            cr.stroke()
+        cr.set_source_rgba(*CYAN, 0.36)
+        for index in range(60):
+            angle = math.tau * index / 60
+            inner = radius + (2 if index % 5 else 0)
+            outer = radius + (5 if index % 5 else 7)
+            cr.move_to(inner * math.cos(angle), inner * math.sin(angle))
+            cr.line_to(outer * math.cos(angle), outer * math.sin(angle))
+        cr.stroke()
+        cr.restore()
+        # Static instrument marks: no sweep implying packet detection.
+        cr.set_source_rgba(*CYAN, 0.55)
+        cr.set_line_width(1.2)
+        for x, y, sx, sy in ((8, 8, 1, 1), (width - 8, 8, -1, 1), (8, height - 8, 1, -1), (width - 8, height - 8, -1, -1)):
+            cr.move_to(x, y + sy * 12)
+            cr.line_to(x, y)
+            cr.line_to(x + sx * 12, y)
+        cr.stroke()
 
     def draw_link(self, cr, start, end, connection, index):
         dx, dy = end[0] - start[0], end[1] - start[1]
@@ -171,7 +218,17 @@ class MapView(Gtk.DrawingArea):
         cr.arc(x, y, radius + 8, 0, math.tau)
         cr.set_source_rgba(*CYAN, 0.10 if selected else 0.045)
         cr.fill()
-        cr.arc(x, y, radius, 0, math.tau)
+        if self.compact:
+            for index in range(6):
+                angle = math.tau * index / 6
+                point = (x + radius * math.cos(angle), y + radius * math.sin(angle))
+                if index == 0:
+                    cr.move_to(*point)
+                else:
+                    cr.line_to(*point)
+            cr.close_path()
+        else:
+            cr.arc(x, y, radius, 0, math.tau)
         cr.set_source_rgba(0.035, 0.09, 0.13, 0.98)
         cr.fill_preserve()
         cr.set_line_width(2 if selected else 1.4)

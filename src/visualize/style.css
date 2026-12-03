@@ -603,3 +603,51 @@ paned > separator {
 .direction-badge { font-size: 10px; }
 .socket-state-label { font-size: 10px; }
 .hop-panel .detail-muted { font-size: 12px; }
+
+/* Futuristic widget surfaces; scoped to keep investigation text neutral. */
+window.network-widget { background: #080e16; }
+.network-widget .widget-header {
+  min-height: 42px;
+  background: #0c1520;
+  border-bottom: 1px solid #233847;
+}
+.network-widget .brand-name { color: #c7e5ef; font-size: 12px; letter-spacing: 2.5px; }
+.network-widget .compact-title { color: #edf7fb; font-size: 27px; font-weight: 650; letter-spacing: -0.5px; }
+.widget-eyebrow { color: #7f9caa; font-size: 9px; font-weight: 700; letter-spacing: 1.3px; }
+.widget-live { color: #73d6ba; font-size: 9px; font-weight: 700; letter-spacing: 0.7px; }
+.network-widget .compact-subtitle { color: #8fa9b8; font-size: 11px; }
+.network-widget .metric-card {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border-color: #243a4b;
+  background: linear-gradient(130deg, #122230, #0c1722);
+}
+.network-widget .metric-caption { color: #9fb7c5; font-size: 10px; }
+.network-widget .metric-number { font-family: monospace; font-size: 27px; font-weight: 600; }
+.network-widget .outgoing-metric { border-top: 2px solid #57c8e9; }
+.network-widget .incoming-metric { border-top: 2px solid #daaa70; }
+.network-widget .listening-metric { border-top: 2px solid #8b95c6; }
+.network-widget .outgoing-metric .metric-number { color: #8de4fa; }
+.network-widget .incoming-metric .metric-number { color: #e9c292; }
+.network-widget .listening-metric .metric-number { color: #b5bde8; }
+.network-widget .widget-map { border-color: #284858; border-radius: 8px; }
+.endpoint-preview {
+  padding: 11px 13px;
+  border-left: 2px solid #3c8199;
+  border-radius: 0 7px 7px 0;
+  background: #0e1b27;
+}
+.network-widget .widget-endpoint { color: #e2f2f8; font-family: monospace; font-size: 13px; font-weight: 600; }
+.network-widget .metric-rate { color: #91dced; font-family: monospace; font-size: 19px; }
+.widget-footnote { color: #88a3b1; font-size: 10px; }
+.network-widget .expand-button {
+  min-height: 42px;
+  border-radius: 7px;
+  border-color: #39839e;
+  background: linear-gradient(110deg, #194155, #153343);
+  color: #d9f5ff;
+  font-size: 12px;
+  letter-spacing: 0.5px;
+}
+.network-widget .expand-button:hover { background: #235b70; border-color: #71c9e2; }
+.network-widget .compact-quit { min-height: 20px; font-size: 10px; }
