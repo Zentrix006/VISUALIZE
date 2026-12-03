@@ -30,3 +30,6 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 visualize = ["style.css"]
+
+[tool.setuptools.data-files]
+"share/icons/hicolor/scalable/apps" = ["data/icons/hicolor/scalable/apps/visualize.svg"]

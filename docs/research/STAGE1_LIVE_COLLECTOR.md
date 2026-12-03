@@ -26,7 +26,7 @@ No root access is requested. The collector does not send probes, resolve DNS, ch
 
 - Parsed handcrafted IPv4 and IPv6 `inet_diag_msg` data, including the `BOUND_INACTIVE` state and dump terminator.
 - Ran the collector twice against the local kernel. It returned socket rows and process identities where accessible; the first rate sample was unknown and later interface counters were available.
-- Ran a headless GTK launch and inspected compact and expanded windows. GTK remained responsive during collection. The headless X server emitted expected software-rendering and legacy GTK3 tray deprecation warnings.
+- Ran a headless GTK launch and inspected compact and expanded windows. GTK remained responsive during collection. The headless X server emitted software-rendering and theme compatibility warnings.
 - Ran parser, map, sample-fixture, and GTK snapshot tests. This verifies code paths, not endpoint completeness or counter accuracy.
 
 ## Next verification on the workstation

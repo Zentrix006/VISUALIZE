@@ -9,7 +9,7 @@ A GTK4 network investigation tool for inspecting live sockets, their owning proc
 ![Work in progress](https://img.shields.io/badge/status-early%20development-f0ad4e?style=for-the-badge)
 ![Linux](https://img.shields.io/badge/target-Linux-5577cc?style=for-the-badge&logo=linux&logoColor=white)
 
-**The current branch adds an experimental, read-only Linux socket collector.**
+**The current branch combines an experimental read-only collector with a GTK4 investigation workspace.**
 
 </div>
 
@@ -22,16 +22,19 @@ A GTK4 network investigation tool for inspecting live sockets, their owning proc
 - Measures whole-interface byte rates. TCP socket counters may provide per-socket rates after a second sample; UDP per-socket rates are shown as unknown.
 - Keeps collection work off the GTK event loop. The compact view polls less often than the expanded map, and map animation is capped at 15 frames per second.
 - Groups repeated remote endpoints in the map. Loopback-only sockets and listeners remain in the full socket list but are not map markers.
+- Uses a virtualized `GtkColumnView` with sortable columns, global search, and an evidence-only filter; resizable splitters separate the table, topology/hop area, and inspector.
+- Provides a compact tray summary, a header activity popover, a local evidence section, TCP rate sparklines, and JSON audit snapshot export.
+- Registers the Xfce panel item as a StatusNotifierItem over session D-Bus and ships its icon under the hicolor hierarchy.
 - Does not change routes, firewall rules, sockets, or traffic. No root privileges are requested.
 
-This is early-stage software, not a malware detector. Process ownership, direction, route, and location can be unavailable or ambiguous. Location databases and route tracing are not implemented yet. A visible connection is evidence to investigate, not a verdict about whether it is safe.
+This is early-stage software, not a malware detector. Process ownership, direction, route, and location can be unavailable or ambiguous. Geographic Shumate maps, route traces, trust persistence, external lookups, and app blocking are not implemented; those controls remain visibly disabled. A visible connection is evidence to investigate, not a verdict about whether it is safe.
 
 ## Run from source
 
 On Kali/Debian, install GTK and Python bindings:
 
 ```sh
-sudo apt install python3 python3-gi python3-cairo gir1.2-gtk-4.0 gir1.2-gtk-3.0
+sudo apt install python3 python3-gi python3-cairo gir1.2-gtk-4.0
 ```
 
 Run from the repository root:
@@ -40,7 +43,7 @@ Run from the repository root:
 PYTHONPATH=src /usr/bin/python3 -m visualize
 ```
 
-The desktop UI runs as the current user. Some system processes may appear with unknown process details because their `/proc` entries are not readable. The tray bridge is a separate GTK3 process for compatibility with the current Xfce panel; StatusNotifier integration remains planned.
+The desktop UI runs as the current user. Some system processes may appear with unknown process details because their `/proc` entries are not readable. The panel bridge registers a StatusNotifierItem over the session D-Bus; Xfce's Status Tray plugin must be enabled to display it.
 
 ## Checks
 
@@ -48,7 +51,7 @@ The desktop UI runs as the current user. Some system processes may appear with u
 xvfb-run -a env PYTHONPATH=src /usr/bin/python3 -m unittest discover -s tests -v
 ```
 
-The unit suite includes handcrafted netlink parser cases and UI snapshot rendering. A workstation smoke check should compare displayed endpoints with `ss -tunap` while generating known TCP and UDP activity.
+The unit suite includes handcrafted netlink parser cases, filter/model checks, and UI snapshot rendering. A workstation smoke check should compare displayed endpoints with `ss -tunap` while generating known TCP and UDP activity. Xfce panel rendering still needs testing in a real Kali session with Status Tray enabled.
 
 ## Direction and measurement limits
 

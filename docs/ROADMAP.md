@@ -20,7 +20,9 @@ This roadmap is provisional. Stages are gated by research findings; dates and im
 ## Stage 2 — interaction prototype
 
 - [x] Create a GTK4 visual prototype using synthetic data.
-- [ ] Review connection discovery, detail, filtering, and accessibility.
+- [x] Add a virtualized GtkColumnView, searchable/filterable rows, and sortable columns.
+- [x] Add a three-pane investigation layout, header activity popover, evidence view, and snapshot export.
+- [ ] Review connection discovery, detail, filtering, and accessibility with workstation use.
 - [ ] Validate whether the visual model communicates state and direction.
 
 ## Stage 3 — read-only Linux observation
@@ -46,4 +48,4 @@ This roadmap is provisional. Stages are gated by research findings; dates and im
 
 ## Current implementation note
 
-The `feature/live-readonly-collector` branch replaces app-facing fixtures with read-only `NETLINK_SOCK_DIAG` collection for TCP/UDP over IPv4/IPv6. It does not implement route tracing, local GeoIP/ASN enrichment, history, or blocking. Tests exercise message parsing and UI snapshots, but do not establish collection accuracy under controlled workstation traffic. See [Stage 1 collector findings](research/STAGE1_LIVE_COLLECTOR.md) and [ADR 0002](adr/0002-read-only-socket-collector.md).
+The `feature/live-readonly-collector` branch replaces app-facing fixtures with read-only `NETLINK_SOCK_DIAG` collection for TCP/UDP over IPv4/IPv6. It now includes a virtualized investigation table, an Xfce StatusNotifierItem bridge, a compact summary, evidence hints, and local JSON export. It does not implement geographic Shumate maps, route tracing, persistent trust state, external lookups, history of closed sockets, or blocking. Tests exercise message parsing and UI model behavior, but do not establish collection accuracy under controlled workstation traffic or tray rendering in a live Xfce panel. See [Stage 1 collector findings](research/STAGE1_LIVE_COLLECTOR.md), [Stage 2 UI implementation](research/STAGE2_UI_IMPLEMENTATION.md), and [ADR 0002](adr/0002-read-only-socket-collector.md).

@@ -22,10 +22,11 @@ class MapView(Gtk.DrawingArea):
         self.connections = connections
         self.on_select = on_select
         self.selected_id = connections[0]["id"] if connections else None
+        self.hovered_id = None
         self.phase = 0.0
         self.last_frame = 0
         self.set_content_width(500)
-        self.set_content_height(560)
+        self.set_content_height(300)
         self.set_hexpand(True)
         self.set_vexpand(True)
         self.set_draw_func(self.draw)
@@ -95,8 +96,8 @@ class MapView(Gtk.DrawingArea):
                 self.draw_node(cr, self.point_for(connection, width, height), connection)
         self.draw_system(cr, center)
 
-        self.text(cr, "ACTIVE REMOTE ENDPOINTS", 24, 30, 10, MUTED, True)
-        self.text(cr, "LIVE · READ ONLY", width - 142, 30, 10, GREEN, True)
+        self.text(cr, f"OFFLINE · {len(self.connections)} REMOTE ENDPOINTS", 24, 30, 10, MUTED, True)
+        self.text(cr, "ROUTE DATA UNAVAILABLE", width - 150, 30, 10, GREEN, True)
 
     @staticmethod
     def is_visible(connection):
@@ -171,6 +172,8 @@ class MapView(Gtk.DrawingArea):
         cr.set_source_rgba(*node_color, 0.98 if selected else 0.75)
         cr.stroke()
 
+        if len(self.connections) > 10 and not selected and connection["id"] != self.hovered_id:
+            return
         label = connection.get("domain") or connection.get("local_ip", "Unknown endpoint")
         cr.select_font_face("Inter", 0, 1 if selected else 0)
         cr.set_font_size(12)
@@ -228,12 +231,22 @@ class MapView(Gtk.DrawingArea):
 
     def handle_motion(self, _controller, x, y):
         width, height = self.get_width(), self.get_height()
-        hit = any(
-            self.is_visible(connection)
-            and math.hypot(*(
-                self.point_for(connection, width, height)[i] - (x, y)[i]
-                for i in range(2)
-            )) <= 24
-            for connection in self.connections
-        )
+        nearest = None
+        nearest_distance = 24
+        for connection in self.connections:
+            if not self.is_visible(connection):
+                continue
+            point = self.point_for(connection, width, height)
+            distance = math.hypot(point[0] - x, point[1] - y)
+            if distance <= nearest_distance:
+                nearest, nearest_distance = connection, distance
+        hit = nearest is not None
+        new_hovered = nearest["id"] if nearest else None
+        if new_hovered != self.hovered_id:
+            self.hovered_id = new_hovered
+            if nearest:
+                self.set_tooltip_text(f"{nearest['domain']} · {nearest['service']} · {nearest['direction']} · {nearest['app']}")
+            else:
+                self.set_tooltip_text(None)
+            self.queue_draw()
         self.set_cursor_from_name("pointer" if hit else "default")

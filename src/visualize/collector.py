@@ -150,19 +150,34 @@ def _process_owners() -> dict[int, dict]:
             if not entry.name.isdecimal():
                 continue
             pid = int(entry.name)
-            proc_path = Path("/proc") / entry.name
+            proc_fd = fd_dir = None
             try:
-                comm = (proc_path / "comm").read_text().strip()
-                exe = os.readlink(proc_path / "exe")
-                uid = proc_path.stat().st_uid
-                fd_entries = os.scandir(proc_path / "fd")
+                proc_fd = os.open(Path("/proc") / entry.name, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+                uid = os.fstat(proc_fd).st_uid
+                comm = _read_proc_file(proc_fd, "comm").strip()
+                exe = os.readlink("exe", dir_fd=proc_fd)
+                cgroup = _read_proc_file(proc_fd, "cgroup").strip()
+                status = _read_proc_file(proc_fd, "status")
+                cap_eff = next((line.split(":", 1)[1].strip() for line in status.splitlines() if line.startswith("CapEff:")), "Unknown")
+                cgroup_path = next((line.split("::", 1)[1] for line in cgroup.splitlines() if line.startswith("0::")), "Unknown")
+                fd_dir = os.open("fd", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC, dir_fd=proc_fd)
             except (OSError, ProcessLookupError, PermissionError):
+                if fd_dir is not None:
+                    os.close(fd_dir)
+                if proc_fd is not None:
+                    os.close(proc_fd)
                 continue
-            details = {"pid": pid, "app": comm or Path(exe).name, "exe": exe, "uid": uid}
-            with fd_entries:
-                for fd in fd_entries:
+            binary_name = Path(exe).name
+            app_name = binary_name if len(comm) >= 15 else (comm or binary_name)
+            details = {"pid": pid, "app": app_name, "exe": exe, "uid": uid, "cgroup": cgroup_path, "cap_eff": cap_eff}
+            try:
+                try:
+                    fd_names = os.listdir(fd_dir)
+                except OSError:
+                    fd_names = []
+                for fd_name in fd_names:
                     try:
-                        target = os.readlink(fd.path)
+                        target = os.readlink(fd_name, dir_fd=fd_dir)
                     except OSError:
                         continue
                     if target.startswith("socket:[") and target.endswith("]"):
@@ -170,7 +185,16 @@ def _process_owners() -> dict[int, dict]:
                             owners[int(target[8:-1])] = details
                         except ValueError:
                             pass
+            finally:
+                os.close(fd_dir)
+                os.close(proc_fd)
     return owners
+
+
+def _read_proc_file(proc_fd: int, name: str) -> str:
+    fd = os.open(name, os.O_RDONLY | os.O_CLOEXEC, dir_fd=proc_fd)
+    with os.fdopen(fd, "r", encoding="utf-8", errors="replace") as stream:
+        return stream.read()
 
 
 def _service_name(port: int, protocol: int) -> str:
@@ -220,6 +244,8 @@ class ReadOnlyCollector:
         self.previous_interfaces = {}
         self.owners = {}
         self.owners_sampled_at = 0.0
+        self.owner_cache = {}
+        self.first_seen = {}
 
     def _socket_records(self) -> list[dict]:
         records = []
@@ -243,8 +269,30 @@ class ReadOnlyCollector:
             result[interface.name] = (rx, tx)
         return result
 
+    @staticmethod
+    def _default_interface() -> str:
+        routes = []
+        try:
+            for line in Path("/proc/net/route").read_text().splitlines()[1:]:
+                fields = line.split()
+                if len(fields) >= 8 and fields[1] == "00000000" and int(fields[3], 16) & 1:
+                    routes.append((int(fields[6]), fields[0]))
+        except (OSError, ValueError):
+            pass
+        if routes:
+            return min(routes)[1]
+        try:
+            for line in Path("/proc/net/ipv6_route").read_text().splitlines():
+                fields = line.split()
+                if len(fields) >= 10 and fields[0] == "0" * 32 and fields[1] == "00":
+                    routes.append((int(fields[5], 16), fields[9]))
+        except (OSError, ValueError):
+            pass
+        return min(routes)[1] if routes else "Unknown"
+
     def snapshot(self) -> dict:
         now = time.monotonic()
+        wall_time = time.time()
         records = self._socket_records()
         if now - self.owners_sampled_at >= 5.0:
             self.owners = _process_owners()
@@ -259,10 +307,14 @@ class ReadOnlyCollector:
         active_keys = set()
         connections = []
         for record in records:
-            owner = owners.get(record["inode"], {"pid": None, "app": "Unknown process", "exe": "Unknown", "uid": record["uid"]})
             key = (record["family"], record["protocol"], record["local_ip"], record["local_port"], record["remote_ip"], record["remote_port"], record["cookie"])
             active_keys.add(key)
+            owner = owners.get(record["inode"])
+            if owner:
+                self.owner_cache[key] = owner
+            owner = owner or self.owner_cache.get(key) or {"pid": None, "app": "Unknown process", "exe": "Unknown", "uid": record["uid"], "cgroup": "Unknown", "cap_eff": "Unknown"}
             old = self.previous.get(key, {})
+            first_seen = self.first_seen.setdefault(key, wall_time)
             tx_rate = rx_rate = None
             if elapsed > 0 and record["bytes_acked"] is not None and old.get("bytes_acked") is not None:
                 tx_rate = max(0, record["bytes_acked"] - old["bytes_acked"]) / elapsed
@@ -276,6 +328,19 @@ class ReadOnlyCollector:
             rate = None
             if tx_rate is not None and rx_rate is not None:
                 rate = tx_rate + rx_rate
+            location = _location_label(record["remote_ip"] if record["remote_port"] else record["local_ip"])
+            unknown_reasons = ["Route tracing is not implemented."]
+            if owner["pid"] is None:
+                unknown_reasons.append("Process ownership is unavailable or unreadable.")
+            if rate is None:
+                if record["protocol"] == socket.IPPROTO_UDP:
+                    unknown_reasons.append("NETLINK_SOCK_DIAG does not provide per-socket UDP byte counters.")
+                elif record["state"] == "LISTEN":
+                    unknown_reasons.append("Listening sockets have no per-socket transfer rate.")
+                else:
+                    unknown_reasons.append("A second TCP sample is required for a rate.")
+            if location.startswith("Unknown"):
+                unknown_reasons.append("No local GeoIP/ASN database is configured.")
             connections.append({
                 **record,
                 "id": repr(key),
@@ -283,6 +348,8 @@ class ReadOnlyCollector:
                 "pid": owner["pid"],
                 "exe": owner["exe"],
                 "uid": owner["uid"],
+                "cgroup": owner.get("cgroup", "Unknown"),
+                "cap_eff": owner.get("cap_eff", "Unknown"),
                 "direction": direction,
                 "service": service,
                 "domain": record["remote_ip"] if record["remote_port"] else record["local_ip"],
@@ -291,20 +358,32 @@ class ReadOnlyCollector:
                 "protocol": "TCP" if record["protocol"] == socket.IPPROTO_TCP else "UDP",
                 "state": record["state"],
                 "traffic_bytes_s": rate,
+                "tx_bytes_s": tx_rate,
+                "rx_bytes_s": rx_rate,
                 "traffic": _format_rate(rate),
                 "sent": _format_bytes(record["bytes_acked"]),
                 "received": _format_bytes(record["bytes_received"]),
-                "location": _location_label(record["remote_ip"] if record["remote_port"] else record["local_ip"]),
+                "location": location,
                 "provider": f"UID {owner['uid']} · PID {owner['pid']}" if owner["pid"] else f"UID {owner['uid']} · process unavailable",
                 "latency": "Unknown",
                 "position": (0.5, 0.5),
+                "first_seen": first_seen,
+                "last_seen": wall_time,
+                "unknown_reasons": unknown_reasons,
+                "route_hops": None,
             })
         self.previous = {key: self.previous[key] for key in active_keys}
+        self.owner_cache = {key: self.owner_cache[key] for key in active_keys if key in self.owner_cache}
+        if len(self.first_seen) > 5000:
+            active_first_seen = {key: self.first_seen[key] for key in active_keys if key in self.first_seen}
+            self.first_seen = active_first_seen
         interfaces = self._interface_counters()
         interface_rate = {"rx_bytes_s": None, "tx_bytes_s": None}
         if elapsed > 0:
             interface_rate["rx_bytes_s"] = sum(max(0, v[0] - self.previous_interfaces.get(k, v)[0]) for k, v in interfaces.items()) / elapsed
             interface_rate["tx_bytes_s"] = sum(max(0, v[1] - self.previous_interfaces.get(k, v)[1]) for k, v in interfaces.items()) / elapsed
+        interface_rate["interfaces"] = sorted(interfaces)
+        interface_rate["default_interface"] = self._default_interface()
         self.previous_interfaces = interfaces
         self.previous_time = now
         connections.sort(key=lambda item: (item["direction"] == "Listening", item["app"].lower(), item["remote_ip"]))

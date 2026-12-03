@@ -23,8 +23,12 @@ class CompactWindow(Gtk.ApplicationWindow):
         box.append(label("Network activity", "compact-title"))
         self.summary = label("", "compact-subtitle")
         box.append(self.summary)
+        self.direction_counts = label("OUT 00   ·   IN 00   ·   LISTEN 00", "compact-counts")
+        box.append(self.direction_counts)
         self.interface_rates = label("Interface RX/TX · waiting for sample", "compact-subtitle")
         box.append(self.interface_rates)
+        self.helper_status = label("Helper unavailable · read-only monitoring", "compact-subtitle")
+        box.append(self.helper_status)
         self.rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         scroll = Gtk.ScrolledWindow(vexpand=True)
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
@@ -34,6 +38,10 @@ class CompactWindow(Gtk.ApplicationWindow):
         expand.add_css_class("expand-button")
         expand.connect("clicked", self.expand)
         box.append(expand)
+        quit_button = Gtk.Button(label="Quit VISUALIZE")
+        quit_button.add_css_class("compact-quit")
+        quit_button.connect("clicked", lambda *_: app.quit())
+        box.append(quit_button)
         self.set_child(box)
         self.set_hide_on_close(True)
         self.connect("map", lambda *_: self.refresh())
@@ -45,11 +53,16 @@ class CompactWindow(Gtk.ApplicationWindow):
         interfaces = self.full_window.snapshot.get("interfaces", {})
         rx = interfaces.get("rx_bytes_s")
         tx = interfaces.get("tx_bytes_s")
-        self.interface_rates.set_text(f"Interface RX {_format_rate(rx)}  ·  TX {_format_rate(tx)}")
+        route_interface = interfaces.get("default_interface", "Unknown")
+        self.interface_rates.set_text(f"Default route {route_interface}  ·  total RX {_format_rate(rx)}  ·  TX {_format_rate(tx)}")
         self.summary.set_text(f"{len(connections)} active sockets · live read only")
+        outbound = sum(item.get("active") and item.get("direction") == "Outgoing" for item in self.full_window.connections)
+        inbound = sum(item.get("active") and item.get("direction") == "Incoming" for item in self.full_window.connections)
+        listening = sum(item.get("direction") == "Listening" for item in self.full_window.connections)
+        self.direction_counts.set_text(f"OUT {outbound:02}   ·   IN {inbound:02}   ·   LISTEN {listening:02}")
         if not connections:
             self.rows.append(label("No active sockets reported.", "compact-subtitle"))
-        for connection in connections:
+        for connection in connections[:6]:
             row = Gtk.Button()
             row.add_css_class("compact-row")
             content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
@@ -61,6 +74,8 @@ class CompactWindow(Gtk.ApplicationWindow):
             row.set_child(content)
             row.connect("clicked", self.select, connection)
             self.rows.append(row)
+        if len(connections) > 6:
+            self.rows.append(label(f"+ {len(connections) - 6} more · open the map to inspect all", "compact-subtitle"))
 
     def select(self, _button, connection):
         self.full_window.select_connection(connection)
