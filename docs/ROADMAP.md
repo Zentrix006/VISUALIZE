@@ -11,11 +11,11 @@ This roadmap is provisional. Stages are gated by research findings; dates and im
 
 ## Stage 1 — product and platform research
 
-- [ ] Define connection terminology and boundaries.
-- [ ] Review Linux data sources and permission requirements.
+- [x] Define first-use scope: outbound and inbound sockets plus listening services.
+- [x] Review Linux data sources and permission requirements for the initial collector.
 - [ ] Compare user workflows and visual models.
-- [ ] Write an initial threat model and control action matrix.
-- [ ] Record architecture choices as ADRs.
+- [x] Write the initial permission boundary and control direction in research notes.
+- [x] Record the first collector architecture as an ADR.
 
 ## Stage 2 — interaction prototype
 
@@ -25,14 +25,14 @@ This roadmap is provisional. Stages are gated by research findings; dates and im
 
 ## Stage 3 — read-only Linux observation
 
-- [ ] Select implementation stack and supported environment baseline.
-- [ ] Implement collection and normalization with no network-changing actions.
-- [ ] Document permissions, missing-data behavior, and platform gaps.
-- [ ] Add automated checks and test fixtures.
+- [x] Select the GTK4/Python stack and Kali/Xfce development baseline.
+- [x] Implement an experimental collector with no network-changing actions.
+- [x] Document known data gaps and platform boundaries.
+- [x] Add parser and UI snapshot checks; workstation accuracy/resource validation remains open.
 
 ## Stage 4 — carefully scoped connection controls
 
-- [ ] Reconfirm what users mean by disconnecting a connection.
+- [x] Confirm the requested future behavior: block all network access for the owning app.
 - [ ] Design the narrowest safe action and its permission boundary.
 - [ ] Add confirmation, stale-state protection, error handling, and recovery guidance.
 - [ ] Validate actions in an isolated environment before host use.
@@ -43,3 +43,7 @@ This roadmap is provisional. Stages are gated by research findings; dates and im
 - [ ] Review accessibility, privacy, and security posture.
 - [ ] Prepare user documentation and release notes.
 - [ ] Publish only after support boundaries and limitations are clear.
+
+## Current implementation note
+
+The `feature/live-readonly-collector` branch replaces app-facing fixtures with read-only `NETLINK_SOCK_DIAG` collection for TCP/UDP over IPv4/IPv6. It does not implement route tracing, local GeoIP/ASN enrichment, history, or blocking. Tests exercise message parsing and UI snapshots, but do not establish collection accuracy under controlled workstation traffic. See [Stage 1 collector findings](research/STAGE1_LIVE_COLLECTOR.md) and [ADR 0002](adr/0002-read-only-socket-collector.md).

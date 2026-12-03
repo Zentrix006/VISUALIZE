@@ -1,5 +1,6 @@
-"""Compact tray panel; shares the full window's preview state."""
+"""Compact tray panel; summarizes the full window's live snapshot."""
 from gi.repository import Gtk
+from .collector import _format_rate
 
 
 def label(text, style):
@@ -22,7 +23,8 @@ class CompactWindow(Gtk.ApplicationWindow):
         box.append(label("Network activity", "compact-title"))
         self.summary = label("", "compact-subtitle")
         box.append(self.summary)
-        box.append(label("DEMO DATA · speeds are simulated", "compact-subtitle"))
+        self.interface_rates = label("Interface RX/TX · waiting for sample", "compact-subtitle")
+        box.append(self.interface_rates)
         self.rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         scroll = Gtk.ScrolledWindow(vexpand=True)
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
@@ -39,10 +41,14 @@ class CompactWindow(Gtk.ApplicationWindow):
     def refresh(self):
         while self.rows.get_first_child():
             self.rows.remove(self.rows.get_first_child())
-        connections = [item for item in self.full_window.connections if item["state"] == "Active"]
-        self.summary.set_text(f"{len(connections)} active connections · This system")
+        connections = [item for item in self.full_window.connections if item.get("active")]
+        interfaces = self.full_window.snapshot.get("interfaces", {})
+        rx = interfaces.get("rx_bytes_s")
+        tx = interfaces.get("tx_bytes_s")
+        self.interface_rates.set_text(f"Interface RX {_format_rate(rx)}  ·  TX {_format_rate(tx)}")
+        self.summary.set_text(f"{len(connections)} active sockets · live read only")
         if not connections:
-            self.rows.append(label("No active connections in this preview.", "compact-subtitle"))
+            self.rows.append(label("No active sockets reported.", "compact-subtitle"))
         for connection in connections:
             row = Gtk.Button()
             row.add_css_class("compact-row")
@@ -61,5 +67,7 @@ class CompactWindow(Gtk.ApplicationWindow):
         self.expand(None)
 
     def expand(self, _button):
+        app = self.get_application()
+        app.compact_mode = False
         self.set_visible(False)
         self.full_window.present()

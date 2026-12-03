@@ -13,6 +13,7 @@ MUTED = (0.49, 0.58, 0.65)
 WHITE = (0.88, 0.93, 0.96)
 GREEN = (0.31, 0.83, 0.66)
 ORANGE = (0.98, 0.66, 0.31)
+ORANGE_SOFT = (0.61, 0.39, 0.22)
 
 
 class MapView(Gtk.DrawingArea):
@@ -22,7 +23,8 @@ class MapView(Gtk.DrawingArea):
         self.on_select = on_select
         self.selected_id = connections[0]["id"] if connections else None
         self.phase = 0.0
-        self.set_content_width(680)
+        self.last_frame = 0
+        self.set_content_width(500)
         self.set_content_height(560)
         self.set_hexpand(True)
         self.set_vexpand(True)
@@ -40,7 +42,12 @@ class MapView(Gtk.DrawingArea):
         self.add_tick_callback(self.tick)
 
     def tick(self, _widget, _clock):
-        return self.animate()
+        frame_time = _clock.get_frame_time()
+        if frame_time - self.last_frame >= 66_000:
+            self.last_frame = frame_time
+            self.phase = (self.phase + 0.035) % 1.0
+            self.queue_draw()
+        return GLib.SOURCE_CONTINUE
 
     def animate(self):
         self.phase = (self.phase + 0.012) % 1.0
@@ -78,18 +85,22 @@ class MapView(Gtk.DrawingArea):
 
         center = (width * 0.5, height * 0.51)
         for index, connection in enumerate(self.connections):
-            if connection["state"] != "Active":
+            if not self.is_visible(connection) or not connection.get("has_remote", True):
                 continue
             endpoint = self.point_for(connection, width, height)
             self.draw_link(cr, center, endpoint, connection, index)
 
         for connection in self.connections:
-            if connection["state"] == "Active":
+            if self.is_visible(connection):
                 self.draw_node(cr, self.point_for(connection, width, height), connection)
         self.draw_system(cr, center)
 
-        self.text(cr, "INCOMING + OUTGOING", 24, 30, 10, MUTED, True)
-        self.text(cr, "DEMO DATA · SIMULATED", width - 174, 30, 10, GREEN, True)
+        self.text(cr, "ACTIVE REMOTE ENDPOINTS", 24, 30, 10, MUTED, True)
+        self.text(cr, "LIVE · READ ONLY", width - 142, 30, 10, GREEN, True)
+
+    @staticmethod
+    def is_visible(connection):
+        return connection.get("active", connection.get("state") == "Active") or connection.get("direction") == "Listening"
 
     def draw_grid(self, cr, width, height):
         cr.set_line_width(1)
@@ -119,7 +130,8 @@ class MapView(Gtk.DrawingArea):
         p1 = (start[0] + dx * 0.33 + normal[0] * bend, start[1] + dy * 0.33 + normal[1] * bend)
         p2 = (start[0] + dx * 0.72 + normal[0] * bend, start[1] + dy * 0.72 + normal[1] * bend)
         selected = connection["id"] == self.selected_id
-        color = CYAN if selected else CYAN_SOFT
+        base = ORANGE if connection.get("direction") == "Incoming" else CYAN
+        color = base if selected else (ORANGE_SOFT if connection.get("direction") == "Incoming" else CYAN_SOFT)
 
         cr.new_path()
         cr.move_to(*start)
@@ -155,12 +167,18 @@ class MapView(Gtk.DrawingArea):
         cr.set_source_rgba(0.035, 0.09, 0.13, 0.98)
         cr.fill_preserve()
         cr.set_line_width(2 if selected else 1.4)
-        cr.set_source_rgba(*CYAN, 0.98 if selected else 0.75)
+        node_color = ORANGE if connection.get("direction") in {"Listening", "Incoming"} else CYAN
+        cr.set_source_rgba(*node_color, 0.98 if selected else 0.75)
         cr.stroke()
 
-        label = connection["domain"]
-        self.text(cr, label, x + 14, y - 9, 12, WHITE if selected else MUTED, selected)
-        self.text(cr, connection["traffic"], x + 14, y + 10, 10, CYAN, False)
+        label = connection.get("domain") or connection.get("local_ip", "Unknown endpoint")
+        cr.select_font_face("Inter", 0, 1 if selected else 0)
+        cr.set_font_size(12)
+        label_width = cr.text_extents(label).width
+        label_x = x - label_width - 14 if x > self.get_width() * 0.70 else x + 14
+        rate_x = x - cr.text_extents(connection["traffic"]).width - 14 if x > self.get_width() * 0.70 else x + 14
+        self.text(cr, label, label_x, y - 9, 12, WHITE if selected else MUTED, selected)
+        self.text(cr, connection["traffic"], rate_x, y + 10, 10, CYAN, False)
 
     def draw_system(self, cr, point):
         x, y = point
@@ -188,7 +206,7 @@ class MapView(Gtk.DrawingArea):
     def handle_click(self, _gesture, _press_count, x, y):
         width, height = self.get_width(), self.get_height()
         for connection in reversed(self.connections):
-            if connection["state"] != "Active":
+            if not self.is_visible(connection):
                 continue
             nx, ny = self.point_for(connection, width, height)
             if math.hypot(nx - x, ny - y) <= 24:
@@ -201,11 +219,8 @@ class MapView(Gtk.DrawingArea):
                     rect = Gdk.Rectangle()
                     rect.x, rect.y, rect.width, rect.height = int(x), int(y), 1, 1
                     popover.set_pointing_to(rect)
-                    action = Gtk.Button(label="Block all access for " + connection["app"] + " (demo)")
-                    def activate(_button):
-                        self.on_block(None)
-                        popover.popdown()
-                    action.connect("clicked", activate)
+                    action = Gtk.Button(label="App blocking requires the helper")
+                    action.set_sensitive(False)
                     popover.set_child(action)
                     popover.connect("closed", lambda widget: widget.unparent())
                     popover.popup()
@@ -214,7 +229,7 @@ class MapView(Gtk.DrawingArea):
     def handle_motion(self, _controller, x, y):
         width, height = self.get_width(), self.get_height()
         hit = any(
-            connection["state"] == "Active"
+            self.is_visible(connection)
             and math.hypot(*(
                 self.point_for(connection, width, height)[i] - (x, y)[i]
                 for i in range(2)
