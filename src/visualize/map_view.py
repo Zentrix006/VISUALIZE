@@ -17,16 +17,17 @@ ORANGE_SOFT = (0.61, 0.39, 0.22)
 
 
 class MapView(Gtk.DrawingArea):
-    def __init__(self, connections, on_select):
+    def __init__(self, connections, on_select, compact=False):
         super().__init__()
+        self.compact = compact
         self.connections = connections
         self.on_select = on_select
         self.selected_id = connections[0]["id"] if connections else None
         self.hovered_id = None
         self.phase = 0.0
         self.last_frame = 0
-        self.set_content_width(500)
-        self.set_content_height(300)
+        self.set_content_width(320 if compact else 500)
+        self.set_content_height(220 if compact else 300)
         self.set_hexpand(True)
         self.set_vexpand(True)
         self.set_draw_func(self.draw)
@@ -96,8 +97,14 @@ class MapView(Gtk.DrawingArea):
                 self.draw_node(cr, self.point_for(connection, width, height), connection)
         self.draw_system(cr, center)
 
-        self.text(cr, f"OFFLINE · {len(self.connections)} REMOTE ENDPOINTS", 24, 30, 10, MUTED, True)
-        self.text(cr, "ROUTE DATA UNAVAILABLE", width - 150, 30, 10, GREEN, True)
+        if self.compact:
+            count = getattr(self, "total_endpoints", len(self.connections))
+            caption = f"{len(self.connections)} OF {count} ENDPOINTS" if count > 12 else f"{count} REMOTE ENDPOINTS"
+            self.text(cr, caption, 14, 22, 10, MUTED, True)
+            if not count:
+                self.text(cr, "No remote connections observed", 14, height - 16, 11, MUTED)
+        else:
+            self.text(cr, f"TOPOLOGY · {len(self.connections)} REMOTE ENDPOINTS", 24, 30, 10, MUTED, True)
 
     @staticmethod
     def is_visible(connection):
@@ -172,7 +179,7 @@ class MapView(Gtk.DrawingArea):
         cr.set_source_rgba(*node_color, 0.98 if selected else 0.75)
         cr.stroke()
 
-        if len(self.connections) > 10 and not selected and connection["id"] != self.hovered_id:
+        if self.compact or (len(self.connections) > 10 and not selected and connection["id"] != self.hovered_id):
             return
         label = connection.get("domain") or connection.get("local_ip", "Unknown endpoint")
         cr.select_font_face("Inter", 0, 1 if selected else 0)
@@ -203,8 +210,11 @@ class MapView(Gtk.DrawingArea):
         cr.set_source_rgba(*CYAN, 0.92)
         cr.arc(x, y, 6, 0, math.tau)
         cr.fill()
-        self.text(cr, "THIS SYSTEM", x - 37, y + 58, 10, WHITE, True)
-        self.text(cr, "Linux host", x - 26, y + 74, 9, MUTED)
+        if self.compact:
+            self.text(cr, "THIS SYSTEM", x - 37, y + 52, 10, WHITE, True)
+        else:
+            self.text(cr, "THIS SYSTEM", x - 37, y + 58, 10, WHITE, True)
+            self.text(cr, "Linux host", x - 26, y + 74, 9, MUTED)
 
     def handle_click(self, _gesture, _press_count, x, y):
         width, height = self.get_width(), self.get_height()

@@ -135,12 +135,10 @@ class VisualizeWindow(Gtk.ApplicationWindow):
         self.search_entry.set_placeholder_text("Search app, IP, port…")
         self.search_entry.set_width_chars(22)
         self.search_entry.connect("search-changed", self.on_global_search)
-        header.pack_end(self.search_entry)
 
         self.evidence_toggle = Gtk.ToggleButton(label="Evidence only")
         self.evidence_toggle.add_css_class("header-filter")
         self.evidence_toggle.connect("toggled", self.on_filter_changed)
-        header.pack_end(self.evidence_toggle)
 
         menu_button = Gtk.MenuButton(label="⋯")
         menu_button.set_tooltip_text("Investigation tools")
@@ -272,8 +270,16 @@ class VisualizeWindow(Gtk.ApplicationWindow):
         spacer = Gtk.Box(hexpand=True)
         toolbar.append(spacer)
         self.connection_count = make_label("00 / 00", "count-chip")
+        self.connection_count.set_valign(Gtk.Align.CENTER)
         toolbar.append(self.connection_count)
         panel.append(toolbar)
+
+        filters = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        filters.add_css_class("connection-filters")
+        self.search_entry.set_hexpand(True)
+        filters.append(self.search_entry)
+        filters.append(self.evidence_toggle)
+        panel.append(filters)
 
         self.socket_store = Gio.ListStore.new(SocketRecord)
         self.socket_filter = Gtk.CustomFilter.new(self.filter_socket)
@@ -287,13 +293,13 @@ class VisualizeWindow(Gtk.ApplicationWindow):
         self.socket_table.add_css_class("socket-table")
         self.socket_table.set_show_row_separators(True)
         self.socket_table.set_show_column_separators(False)
-        self.add_socket_column("Direction / state", self.format_direction_state, 110, "direction")
-        self.add_socket_column("Protocol", self.format_protocol, 70, "protocol")
-        self.add_socket_column("Local endpoint", self.format_local, 120, "local")
-        self.add_socket_column("Remote endpoint", self.format_remote, 120, "remote")
-        self.add_socket_column("App / process", self.format_process, 115, "app")
-        self.add_socket_column("First / last", self.format_seen, 110, "seen")
-        self.add_socket_column("Transfer RX / TX", self.format_rate, 150, "rate")
+        self.add_socket_column("DIRECTION / STATE", self.format_direction_state, 130, "direction")
+        self.add_socket_column("PROTOCOL", self.format_protocol, 80, "protocol")
+        self.add_socket_column("APPLICATION / PID", self.format_process, 145, "app")
+        self.add_socket_column("REMOTE ENDPOINT", self.format_remote, 180, "remote")
+        self.add_socket_column("RX / TX RATE", self.format_rate, 145, "rate")
+        self.add_socket_column("LOCAL ENDPOINT", self.format_local, 190, "local")
+        self.add_socket_column("FIRST / LAST SEEN", self.format_seen, 190, "seen")
         self.socket_sort.set_sorter(self.socket_table.get_sorter())
         table_scroll = Gtk.ScrolledWindow(vexpand=True)
         table_scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
@@ -316,7 +322,10 @@ class VisualizeWindow(Gtk.ApplicationWindow):
         self.socket_table.append_column(column)
 
     def setup_direction_cell(self, _factory, list_item):
-        cell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        cell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        cell.set_margin_start(8)
+        cell.set_margin_end(8)
+        cell.set_valign(Gtk.Align.CENTER)
         direction = make_label("", "direction-badge", 0)
         state = make_label("", "socket-state-label", 0)
         cell.append(direction)
@@ -338,6 +347,8 @@ class VisualizeWindow(Gtk.ApplicationWindow):
     def setup_column_cell(self, _factory, list_item):
         cell = make_label("", "table-cell", 0)
         cell.set_ellipsize(Pango.EllipsizeMode.END)
+        cell.set_margin_start(8)
+        cell.set_margin_end(8)
         list_item.set_child(cell)
 
     def bind_column_cell(self, _factory, list_item, formatter):
@@ -399,10 +410,10 @@ class VisualizeWindow(Gtk.ApplicationWindow):
     def format_process(item):
         if item.get("pid") is None:
             return f"Unknown · UID {item.get('uid', '?')}"
-        return f"{item['app']} · {item['pid']}"
+        return f"{item['app']}\nPID {item['pid']}"
 
     def format_seen(self, item):
-        return f"{self.format_time(item.get('first_seen'))} / {self.format_time(item.get('last_seen'))}"
+        return f"First  {self.format_time(item.get('first_seen'))}\nLast   {self.format_time(item.get('last_seen'))}"
 
     @staticmethod
     def format_rate(item):
@@ -413,8 +424,8 @@ class VisualizeWindow(Gtk.ApplicationWindow):
         if item.get("rx_bytes_s") is None or item.get("tx_bytes_s") is None:
             return "Unknown"
         return (
-            f"↓ {VisualizeWindow.format_bytes_rate(item['rx_bytes_s'])}  "
-            f"↑ {VisualizeWindow.format_bytes_rate(item['tx_bytes_s'])}"
+            f"RX {VisualizeWindow.format_bytes_rate(item['rx_bytes_s'])}\n"
+            f"TX {VisualizeWindow.format_bytes_rate(item['tx_bytes_s'])}"
         )
 
     @staticmethod
@@ -430,13 +441,16 @@ class VisualizeWindow(Gtk.ApplicationWindow):
         panel.set_size_request(220, -1)
         panel.add_css_class("hop-panel")
         panel.append(make_label("ROUTE HOPS", "section-title", 0))
-        panel.append(make_label("Trace data is not available yet", "detail-muted", 0))
+        unavailable = make_label("Trace data is not available yet", "detail-muted", 0)
+        unavailable.set_wrap(True)
+        unavailable.set_max_width_chars(20)
+        panel.append(unavailable)
         self.hop_list = Gtk.ListBox()
         self.hop_list.add_css_class("hop-list")
         panel.append(self.hop_list)
         notice = make_label("Traceroute probes are separate from app traffic and only approximate its path.", "detail-muted", 0)
         notice.set_wrap(True)
-        notice.set_max_width_chars(26)
+        notice.set_max_width_chars(20)
         panel.append(notice)
         return panel
 
@@ -448,7 +462,7 @@ class VisualizeWindow(Gtk.ApplicationWindow):
         toolbar.add_css_class("map-toolbar")
         title_group = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
         title_group.append(make_label("SYSTEM MAP", "map-title", 0))
-        title_group.append(make_label("Incoming and outgoing connections around your system", "map-subtitle", 0))
+        title_group.append(make_label("Connection topology · select a node", "map-subtitle", 0))
         toolbar.append(title_group)
         spacer = Gtk.Box()
         spacer.set_hexpand(True)
@@ -488,6 +502,9 @@ class VisualizeWindow(Gtk.ApplicationWindow):
         card.add_css_class("service-card")
         self.service_name = make_label("", "service-name", 0)
         self.service_domain = make_label("", "service-domain", 0)
+        for text_label in (self.service_name, self.service_domain):
+            text_label.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
+            text_label.set_max_width_chars(28)
         self.service_state = make_label("", "service-state", 0)
         card.append(self.service_name)
         card.append(self.service_domain)
@@ -570,7 +587,7 @@ class VisualizeWindow(Gtk.ApplicationWindow):
 
     def refresh_connection_list(self):
         active_count = sum(item.get("active", False) for item in self.connections)
-        self.connection_count.set_text(f"{active_count:02} / {len(self.connections):02}")
+        self.connection_count.set_text(f"{len(self.connections)} sockets · {active_count} active")
         self.connections_by_id = {item["id"]: item for item in self.connections}
         self.updating_list = True
         self.socket_store.remove_all()
@@ -648,14 +665,16 @@ class VisualizeWindow(Gtk.ApplicationWindow):
         self.refresh_details()
 
     def add_detail_row(self, key, value):
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
         row.add_css_class("detail-row")
         row.append(make_label(key, "detail-key", 0))
-        value_label = make_label(value, "detail-value", 1)
+        value_label = make_label(value, "detail-value", 0)
         value_label.set_max_width_chars(28)
-        value_label.set_ellipsize(Pango.EllipsizeMode.END)
+        value_label.set_wrap(True)
+        value_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
         value_label.set_tooltip_text(value)
         value_label.set_hexpand(True)
+        value_label.set_selectable(True)
         row.append(value_label)
         self.detail_rows.append(row)
 
@@ -719,11 +738,6 @@ class VisualizeWindow(Gtk.ApplicationWindow):
             signals.append("Executable is running from a temporary writable location")
         if item.get("uid") == 0:
             signals.append("Process belongs to UID 0")
-        elevated = set(self.capability_names(item.get("cap_eff", "Unknown"))) & {
-            "CAP_DAC_READ_SEARCH", "CAP_NET_ADMIN", "CAP_NET_RAW", "CAP_SYS_ADMIN", "CAP_SYS_PTRACE"
-        }
-        if elevated:
-            signals.append("Effective elevated capabilities: " + ", ".join(sorted(elevated)))
         elevated = set(self.capability_names(item.get("cap_eff", "Unknown"))) & {
             "CAP_DAC_READ_SEARCH", "CAP_NET_ADMIN", "CAP_NET_RAW", "CAP_SYS_ADMIN", "CAP_SYS_PTRACE"
         }

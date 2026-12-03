@@ -485,3 +485,121 @@ paned > separator {
 .expand-button:hover { background: #2d6e89; }
 .compact-quit { min-height: 28px; border: 1px solid transparent; background: transparent; color: #768a96; font-size: 10px; }
 .compact-quit:hover { color: #e39c84; background: #251b1b; }
+
+/* Clearer scan hierarchy for the live socket table and inspector. */
+.table-panel {
+  padding: 18px 18px 14px;
+}
+
+.table-toolbar {
+  min-height: 66px;
+  padding-bottom: 14px;
+}
+
+.socket-table header button {
+  min-height: 40px;
+  padding: 0 8px;
+  color: #91a8b5;
+  font-size: 10px;
+  letter-spacing: 0.55px;
+}
+
+.socket-table listview row {
+  min-height: 46px;
+}
+
+.table-cell {
+  padding: 4px 2px;
+  color: #d6e2e8;
+  font-size: 10px;
+}
+
+.direction-badge {
+  font-size: 9px;
+  letter-spacing: 0.55px;
+}
+
+.socket-state-label {
+  font-size: 9px;
+}
+
+.inspector-heading {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #263640;
+}
+
+.detail-section {
+  padding: 18px 2px 16px;
+}
+
+.detail-row {
+  min-height: 38px;
+  padding: 5px 2px;
+  border-bottom-color: #26343d;
+}
+
+.detail-key {
+  min-width: 104px;
+  color: #8a9da8;
+  font-size: 11px;
+}
+
+.detail-value {
+  color: #e0e9ed;
+  font-family: "Noto Sans", sans-serif;
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.service-card {
+  padding: 16px;
+  border-color: #304550;
+  background: linear-gradient(145deg, #172833, #121e26);
+}
+
+.service-state {
+  padding-top: 3px;
+}
+
+.evidence-row {
+  padding: 7px 9px;
+  border: 1px solid #443e2e;
+  border-radius: 7px;
+  background: #211f19;
+  color: #dfc998;
+  font-size: 11px;
+}
+
+.traffic-value {
+  font-family: monospace;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+
+.location-value,
+.detail-muted {
+  line-height: 1.45;
+}
+
+/* Map widget: aligned metrics and one clear path into investigation. */
+.metric-card {
+  padding: 12px;
+  border: 1px solid #283a46;
+  border-radius: 10px;
+  background: #111e28;
+}
+.metric-caption { font-size: 11px; color: #9aafbc; }
+.metric-number { font-size: 25px; font-weight: 700; color: #e2eff5; font-variant-numeric: tabular-nums; }
+.metric-rate { font-size: 18px; font-weight: 650; color: #72d1ef; font-variant-numeric: tabular-nums; }
+.widget-map { border: 1px solid #2b414e; border-radius: 12px; }
+.widget-endpoint { font-size: 13px; font-weight: 650; color: #dcebf2; }
+.connection-filters { padding: 0 0 14px; }
+.connection-filters searchentry { min-height: 36px; font-size: 13px; }
+.header-filter { font-size: 12px; padding: 6px 12px; }
+.detail-row { padding: 10px 0; min-height: 38px; }
+.detail-key { min-width: 0; font-size: 11px; color: #8c9fac; }
+.detail-value { font-size: 13px; font-weight: 500; }
+.table-cell { font-size: 12px; }
+.direction-badge { font-size: 10px; }
+.socket-state-label { font-size: 10px; }
+.hop-panel .detail-muted { font-size: 12px; }
