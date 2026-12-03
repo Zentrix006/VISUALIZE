@@ -1,18 +1,39 @@
 import unittest
 import socket
+from types import SimpleNamespace
 
 import gi
 
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk
 
-from visualize.app import VisualizeWindow
+from visualize.app import VisualizeApp, VisualizeWindow
+from visualize.compact import CompactWindow
 
 
 class LiveWindowTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         Gtk.init()
+
+    def test_close_returns_to_widget_then_hides_widget(self):
+        full = VisualizeWindow(None)
+        compact = CompactWindow(None, full)
+        owner = SimpleNamespace(compact_window=compact, compact_mode=False)
+        full.connect("close-request", lambda window: VisualizeApp.on_full_close(owner, window))
+        try:
+            full.set_visible(True)
+            full.close()
+            self.assertFalse(full.get_visible())
+            self.assertTrue(compact.get_visible())
+            self.assertTrue(owner.compact_mode)
+            compact.close()
+            self.assertFalse(compact.get_visible())
+            compact.present()
+            self.assertTrue(compact.get_visible())
+        finally:
+            compact.destroy()
+            full.destroy()
 
     def test_live_snapshot_renders_and_selection_updates_details(self):
         window = VisualizeWindow(None)

@@ -138,7 +138,12 @@ class CompactWindow(Gtk.ApplicationWindow):
         box.append(quit_button)
         self.set_child(box)
         self.set_hide_on_close(True)
+        self.connect("close-request", self.on_close_request)
         self.connect("map", lambda *_: self.refresh())
+
+    def on_close_request(self, _window):
+        self.set_visible(False)
+        return True
 
     def refresh(self):
         connections = self.full_window.connections

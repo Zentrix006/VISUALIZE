@@ -925,7 +925,9 @@ class VisualizeApp(Gtk.Application):
             self.tray.terminate()
 
     def on_full_close(self, _window):
+        _window.set_visible(False)
         self.compact_mode = True
+        self.compact_window.refresh()
         self.compact_window.present()
         return True
 
